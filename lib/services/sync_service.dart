@@ -459,6 +459,7 @@ class SyncService extends ChangeNotifier {
           'hrr_1min': w['hrr_1min'],
           'hrr_2min': w['hrr_2min'],
           'recovery_duration_sec': w['recovery_duration_sec'],
+          if (w['app_version'] != null) 'app_version': w['app_version'],
           'hr_details': hrDataList,
         });
         
@@ -567,6 +568,7 @@ class SyncService extends ChangeNotifier {
             'hrr_1min': data['hrr_1min'],
             'hrr_2min': data['hrr_2min'],
             'recovery_duration_sec': data['recovery_duration_sec'],
+            'app_version': data['app_version'],
           });
           
           final List<dynamic> hrDetails = data['hr_details'] ?? [];

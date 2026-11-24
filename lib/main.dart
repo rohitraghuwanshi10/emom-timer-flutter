@@ -6,6 +6,7 @@ import 'screens/timer_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/profile_screen.dart';
+import 'services/app_version.dart';
 import 'services/auth_service.dart';
 import 'services/sync_service.dart';
 import 'services/database_helper.dart';
@@ -21,6 +22,7 @@ import 'dart:async';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppVersion.init();
   HrrService.instance.init();
   await ThemeService.instance.loadThemeForProfile();
   

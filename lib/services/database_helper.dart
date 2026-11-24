@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
+import 'app_version.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -112,7 +113,7 @@ class DatabaseHelper {
     return await databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 21,
+        version: 22,
         onConfigure: (db) async {
           try {
             await db.execute('PRAGMA journal_mode=DELETE');
@@ -382,6 +383,13 @@ class DatabaseHelper {
               debugPrint('DatabaseHelper: migration warning for version 21 music_mode: $e');
             }
           }
+          if (oldVersion < 22) {
+            try {
+              await db.execute('ALTER TABLE workouts ADD COLUMN app_version TEXT');
+            } catch (e) {
+              debugPrint('DatabaseHelper: migration warning for version 22: $e');
+            }
+          }
         },
       ),
     );
@@ -471,6 +479,7 @@ class DatabaseHelper {
           hrr_1min INTEGER,
           hrr_2min INTEGER,
           recovery_duration_sec INTEGER,
+          app_version TEXT,
           FOREIGN KEY(profile_name) REFERENCES profiles(name) ON DELETE CASCADE
       )
     ''');
@@ -548,6 +557,7 @@ class DatabaseHelper {
     int? hrr1min,
     int? hrr2min,
     int? recoveryDurationSec,
+    String? appVersion,
   }) async {
     final db = await database;
     try {
@@ -585,6 +595,7 @@ class DatabaseHelper {
           'hrr_1min': hrr1min,
           'hrr_2min': hrr2min,
           'recovery_duration_sec': recoveryDurationSec,
+          'app_version': appVersion ?? AppVersion.tag,
         });
 
         for (var log in hrLogs) {

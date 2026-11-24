@@ -148,3 +148,15 @@ To verify BLE treadmill routines without real hardware:
 - We use `@visibleForTesting` hooks inside [treadmill_service.dart](file:///Users/rohitraghuwanshi/PythonProjects/emom-timer-flutter/lib/services/treadmill_service.dart) to mock connection state and incoming status packets.
 - We capture generated commands via an `onWriteCmd` interceptor callback before the BLE writer.
 - Test suites in [treadmill_service_test.dart](file:///Users/rohitraghuwanshi/PythonProjects/emom-timer-flutter/test/treadmill_service_test.dart) mock the belt states and assert the exact byte array sequences generated.
+
+---
+
+## 🏷️ App Version
+
+- The version shown in Profile and stamped on every saved workout (`app_version`, e.g. `1.1.0+b9b9830`) comes from `version:` in `pubspec.yaml` plus the git commit.
+- Bump `version:` in `pubspec.yaml` when behaviour or stored data changes (e.g. how HRR is measured).
+- Always pass the commit when building, otherwise the app reports `dev`:
+  ```
+  flutter run -d macos --dart-define=GIT_SHA=$(git rev-parse --short HEAD)
+  ```
+- Workouts without `app_version` were recorded before 1.1.0.

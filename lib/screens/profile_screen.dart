@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/database_helper.dart';
+import '../services/app_version.dart';
 import '../services/sync_service.dart';
 import '../services/health_service.dart';
 import '../services/theme_service.dart';
@@ -605,6 +606,13 @@ class ProfileScreenState extends State<ProfileScreen> {
             const Text('Cloud Sync', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey)),
             const SizedBox(height: 16),
             _buildCloudSyncTile(),
+            const SizedBox(height: 24),
+            Center(
+              child: Text(
+                'Version ${AppVersion.label}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ),
           ],
         ),
       ),

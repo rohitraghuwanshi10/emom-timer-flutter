@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart' as p;
+import 'package:emom_timer_flutter/services/app_version.dart';
 import 'package:emom_timer_flutter/services/database_helper.dart';
 import 'package:emom_timer_flutter/services/hrr_service.dart';
 
@@ -863,6 +864,7 @@ void main() {
                 hrr_1min INTEGER,
                 hrr_2min INTEGER,
                 recovery_duration_sec INTEGER,
+                app_version TEXT,
                 FOREIGN KEY(profile_name) REFERENCES profiles(name) ON DELETE CASCADE
             )
           ''');
@@ -926,6 +928,32 @@ void main() {
       expect(logged.first['weight_moved'], equals(24.0));
       // Tonnage: 10 rounds * 6 reps * 24.0 kg = 1440.0
       expect(logged.first['total_weight_moved'], equals(1440.0));
+    });
+
+    test('saveWorkout stamps app_version (default and explicit)', () async {
+      Future<Map<String, Object?>> save(String start, {String? appVersion}) async {
+        final id = await DatabaseHelper.instance.saveWorkout(
+          profileName: 'Test User',
+          startTime: start,
+          endTime: start,
+          totalRoundsCompleted: 1,
+          workDuration: 60,
+          restDuration: 0,
+          totalTimeSec: 60,
+          workTimeSec: 60,
+          restTimeSec: 0,
+          maxHr: 150,
+          avgHr: 130,
+          caloriesBurntKcal: 10.0,
+          notes: '',
+          hrLogs: [],
+          appVersion: appVersion,
+        );
+        return (await db.query('workouts', where: 'id = ?', whereArgs: [id])).first;
+      }
+
+      expect((await save('2026-11-24T10:00:00'))['app_version'], AppVersion.tag);
+      expect((await save('2026-11-24T10:05:00', appVersion: '9.9.9+abc'))['app_version'], '9.9.9+abc');
     });
 
     test('Migration from version 14 to 15 adds reps_completed and retroactively calculates reps and tonnage', () async {
