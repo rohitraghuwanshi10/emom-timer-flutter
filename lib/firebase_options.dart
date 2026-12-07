@@ -1,22 +1,19 @@
-import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
-import 'dart:io' show Platform;
+class FirebaseConfig {
+  final String apiKey;
+  final String projectId;
+  final String iosBundleId;
+
+  const FirebaseConfig({
+    required this.apiKey,
+    required this.projectId,
+    required this.iosBundleId,
+  });
+}
 
 class DefaultFirebaseOptions {
-  static FirebaseOptions get currentPlatform {
-    if (Platform.isIOS || Platform.isMacOS) {
-      return ios;
-    }
-    throw UnsupportedError(
-      'DefaultFirebaseOptions are not configured for this platform.',
-    );
-  }
-
-  static const FirebaseOptions ios = FirebaseOptions(
+  static const FirebaseConfig currentPlatform = FirebaseConfig(
     apiKey: 'AIzaSyD5eDqh70ZNN9KQ8DMaPYEaeCZ4d6wlu1Q',
-    appId: '1:484430383783:ios:96b3cba5ff1a3a5eba6982',
-    messagingSenderId: '484430383783',
     projectId: 'emom-timer-sync',
-    storageBucket: 'emom-timer-sync.firebasestorage.app',
     iosBundleId: 'com.rohitraghuwanshi.emomTimerFlutter',
   );
 }

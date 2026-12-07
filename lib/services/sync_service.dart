@@ -1,21 +1,25 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'auth_service.dart';
 import 'database_helper.dart';
+import 'firebase_rest_client.dart';
 
 class SyncService extends ChangeNotifier {
   static final SyncService instance = SyncService._init();
 
   // Resolved lazily, only after the sign-in guard has passed.
-  FirebaseFirestore Function() _firestoreFactory = () => FirebaseFirestore.instance;
-  late final FirebaseFirestore _firestore = _firestoreFactory();
+  FirestoreStore Function() _firestoreFactory = () => FirestoreRestClient();
+  FirestoreStore? _firestoreInstance;
+  FirestoreStore get _firestore => _firestoreInstance ??= _firestoreFactory();
   bool Function() _isSignedIn = () => AuthService.instance.isSignedIn;
 
   @visibleForTesting
   set isSignedInOverride(bool Function() fn) => _isSignedIn = fn;
 
   @visibleForTesting
-  set firestoreFactoryOverride(FirebaseFirestore Function() fn) => _firestoreFactory = fn;
+  set firestoreFactoryOverride(FirestoreStore Function() fn) {
+    _firestoreFactory = fn;
+    _firestoreInstance = null;
+  }
 
   bool _isSyncing = false;
   bool get isSyncing => _isSyncing;
@@ -68,7 +72,7 @@ class SyncService extends ChangeNotifier {
     }
     try {
       final docId = '${profileName}_$templateName';
-      await _firestore.collection('templates').doc(docId).delete();
+      await _firestore.deleteDocument('templates', docId);
       debugPrint('SyncService: Deleted template $docId from Firestore.');
     } catch (e) {
       debugPrint('SyncService: Error deleting template $templateName from Firestore: $e');
@@ -127,8 +131,8 @@ class SyncService extends ChangeNotifier {
     final localProfiles = await db.query('profiles');
     
     // Download remote profiles from Firestore first so we can do a smart conflict merge
-    final remoteProfilesSnapshot = await _firestore.collection('profiles').get();
-    final remoteProfilesMap = {for (var doc in remoteProfilesSnapshot.docs) doc.id: doc.data()};
+    final remoteProfiles = await _firestore.listCollection('profiles');
+    final remoteProfilesMap = {for (var doc in remoteProfiles) doc.id: doc.data};
 
     // Keep track of names we have processed
     final processedNames = <String>{};
@@ -150,7 +154,7 @@ class SyncService extends ChangeNotifier {
             // Both are null (healing legacy case). Set a fresh timestamp and upload local to remote.
             final freshTimestamp = DateTime.now().toIso8601String();
             await db.update('profiles', {'updated_at': freshTimestamp}, where: 'name = ?', whereArgs: [name]);
-            await _firestore.collection('profiles').doc(name).set({
+            await _firestore.setDocument('profiles', name, {
               'name': name,
               'created_at': local['created_at'],
               'max_hr': local['max_hr'],
@@ -168,7 +172,7 @@ class SyncService extends ChangeNotifier {
               'treadmill_preset_3': local['treadmill_preset_3'] ?? 6.0,
               'theme_mode': local['theme_mode'] ?? 'dark',
               'updated_at': freshTimestamp,
-            }, SetOptions(merge: true));
+            }, merge: true);
             debugPrint('SyncService: Healed and synced null timestamps for profile $name.');
           }
           // Already in perfect sync, skip!
@@ -215,7 +219,7 @@ class SyncService extends ChangeNotifier {
           debugPrint('SyncService: Downloaded newer profile $name from Firestore.');
         } else {
           // Local is newer, upload local to remote
-          await _firestore.collection('profiles').doc(name).set({
+          await _firestore.setDocument('profiles', name, {
             'name': name,
             'created_at': local['created_at'],
             'max_hr': local['max_hr'],
@@ -233,12 +237,12 @@ class SyncService extends ChangeNotifier {
             'treadmill_preset_3': local['treadmill_preset_3'] ?? 6.0,
             'theme_mode': local['theme_mode'] ?? 'dark',
             'updated_at': localUpdatedAtStr,
-          }, SetOptions(merge: true));
+          }, merge: true);
           debugPrint('SyncService: Uploaded newer profile $name to Firestore.');
         }
       } else {
         // Remote does not exist, upload local to remote
-        await _firestore.collection('profiles').doc(name).set({
+        await _firestore.setDocument('profiles', name, {
           'name': name,
           'created_at': local['created_at'],
           'max_hr': local['max_hr'],
@@ -256,7 +260,7 @@ class SyncService extends ChangeNotifier {
           'treadmill_preset_3': local['treadmill_preset_3'] ?? 6.0,
           'theme_mode': local['theme_mode'] ?? 'dark',
           'updated_at': localUpdatedAtStr ?? DateTime.now().toIso8601String(),
-        }, SetOptions(merge: true));
+        }, merge: true);
         debugPrint('SyncService: Uploaded new profile $name to Firestore.');
       }
     }
@@ -302,7 +306,7 @@ class SyncService extends ChangeNotifier {
       final tName = local['template_name'] as String;
       final docId = '${pName}_$tName';
       
-      await _firestore.collection('templates').doc(docId).set({
+      await _firestore.setDocument('templates', docId, {
         'profile_name': pName,
         'template_name': tName,
         'rounds': local['rounds'],
@@ -320,13 +324,13 @@ class SyncService extends ChangeNotifier {
         'ruck_weight': local['ruck_weight'] ?? 0.0,
         'ruck_weight_unit': local['ruck_weight_unit'] ?? 'lbs',
         'reps_per_round': local['reps_per_round'] ?? 1,
-      }, SetOptions(merge: true));
+      }, merge: true);
     }
 
     // Download remote templates from Firestore
-    final remoteTemplates = await _firestore.collection('templates').get();
-    for (var doc in remoteTemplates.docs) {
-      final data = doc.data();
+    final remoteTemplates = await _firestore.listCollection('templates');
+    for (var doc in remoteTemplates) {
+      final data = doc.data;
       final pName = data['profile_name'] as String;
       final tName = data['template_name'] as String;
       
@@ -406,9 +410,9 @@ class SyncService extends ChangeNotifier {
     final localWorkouts = await db.query('workouts');
     
     // Get all remote workout document data to check for updates (e.g. edited notes)
-    final remoteWorkoutsSnap = await _firestore.collection('workouts').get();
+    final remoteWorkouts = await _firestore.listCollection('workouts');
     final Map<String, Map<String, dynamic>> remoteWorkoutsMap = {
-      for (var doc in remoteWorkoutsSnap.docs) doc.id: doc.data()
+      for (var doc in remoteWorkouts) doc.id: doc.data
     };
     final Set<String> remoteDocIds = remoteWorkoutsMap.keys.toSet();
     
@@ -430,7 +434,7 @@ class SyncService extends ChangeNotifier {
         
         final hrDataList = hrLogs.map(hrLogToRemote).toList();
 
-        await _firestore.collection('workouts').doc(docId).set({
+        await _firestore.setDocument('workouts', docId, {
           'profile_name': pName,
           'workout_name': w['workout_name'] ?? '',
           'start_time': sTime,
@@ -515,16 +519,16 @@ class SyncService extends ChangeNotifier {
 
           if (updateFields.isNotEmpty) {
             debugPrint('SyncService: Updating remote workout fields for: $docId: $updateFields...');
-            await _firestore.collection('workouts').doc(docId).update(updateFields);
+            await _firestore.updateDocument('workouts', docId, updateFields);
           }
         }
       }
     }
 
     // Download remote workouts that are missing locally or have updated fields
-    for (var doc in remoteWorkoutsSnap.docs) {
+    for (var doc in remoteWorkouts) {
       final docId = doc.id;
-      final data = doc.data();
+      final data = doc.data;
       final pName = data['profile_name'] as String;
       final sTime = data['start_time'] as String;
       

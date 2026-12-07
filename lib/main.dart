@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'screens/timer_screen.dart';
 import 'screens/library_screen.dart';
@@ -13,7 +12,6 @@ import 'services/database_helper.dart';
 import 'services/bluetooth_service.dart';
 import 'services/treadmill_service.dart';
 import 'services/hrr_service.dart';
-import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 import 'services/theme_service.dart';
 import 'widgets/bluetooth_device_modal.dart';
@@ -30,14 +28,11 @@ void main() async {
   FlutterBluePlus.setLogLevel(LogLevel.none, color: false);
 
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
     await AuthService.instance.init();
     // Trigger initial background sync (no-op until the household account is signed in)
     SyncService.instance.signInAndSync();
   } catch (e) {
-    debugPrint('Firebase initialization error: $e');
+    debugPrint('Sync initialization error: $e');
   }
   runApp(const EmomTimerApp());
 }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:emom_timer_flutter/services/auth_service.dart';
 
@@ -10,7 +9,7 @@ class FakeAuthBackend implements AuthBackend {
   int signOutCalls = 0;
   String? lastEmail;
   String? lastPassword;
-  FirebaseAuthException? signInError;
+  AuthException? signInError;
   AuthUser signInResult = const AuthUser(
     isAnonymous: false,
     email: 'home@example.com',
@@ -34,6 +33,13 @@ class FakeAuthBackend implements AuthBackend {
     user = signInResult;
     _controller.add(user);
   }
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<String> getValidIdToken({bool forceRefresh = false}) async =>
+      'fake-id-token';
 
   @override
   Future<void> signOut() async {
@@ -112,15 +118,15 @@ void main() {
       'invalid-email': 'Incorrect email or password.',
       'too-many-requests': 'Too many attempts. Try again later.',
       'network-request-failed': 'No internet connection.',
-      'keychain-error':
-          "Keychain access failed. Check the app's keychain entitlement.",
+      'user-disabled': 'This account has been disabled.',
+      'session-expired': 'Session expired. Please sign in again.',
       'operation-not-allowed': 'Sign-in failed (operation-not-allowed).',
     };
 
     for (final entry in expected.entries) {
       test('signIn maps ${entry.key}', () async {
         final backend = FakeAuthBackend()
-          ..signInError = FirebaseAuthException(code: entry.key);
+          ..signInError = AuthException(entry.key);
         final auth = AuthService.forTesting(backend);
         await auth.init();
         expect(await auth.signIn('home@example.com', 'pw'), entry.value);
